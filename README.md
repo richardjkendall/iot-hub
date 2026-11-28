@@ -165,3 +165,7 @@ There is no authentication: anyone who can reach the hub can read every
 device's config (including MQTT credentials), change configs and upload
 firmware that devices will install. Run it only on a trusted network, and
 don't expose it to the internet.
+
+## License
+
+MIT – see [LICENSE](LICENSE).
