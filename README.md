@@ -20,9 +20,11 @@ boot (and when you change a config or roll out firmware).
 | [iot-base](https://github.com/richardjkendall/iot-base) | **Recommended starting point.** Bootstrap firmware for a blank ESP-01: brings up a Wi-Fi setup portal, saves the Wi-Fi + hub settings to `/config.json` on flash, then pulls the device's real application firmware from this hub. No credentials in the code. |
 | [iot-base-esp8266](https://github.com/richardjkendall/iot-base-esp8266) | The original base sketch: Wi-Fi and hub address are compiled in (blank in the repo – fill them in locally, never commit them). Fetches its config from the hub, connects to MQTT, drives a relay. Still used by older devices. |
 
-Application firmware (e.g. fairy lights) builds on the same pattern: read the
-Wi-Fi/hub settings from `/config.json`, check `/update` at boot, fetch config
-from `/`, then talk MQTT.
+Application firmware builds on the same pattern: read the Wi-Fi/hub settings
+from `/config.json`, check `/update` at boot, fetch config from `/`, then talk
+MQTT. For a complete worked example – firmware, an MQTT web controller,
+`make release`/`make deploy` OTA tooling with rollback, and a PCB – see
+[iot-fairy-lights](https://github.com/richardjkendall/iot-fairy-lights).
 
 ## Device lifecycle
 
