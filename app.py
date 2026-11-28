@@ -111,9 +111,11 @@ Saved as {filename}
 def update():
   # check all expected headers are present
   for header in esp_headers:
-    logger.debug(f"Got value {request.headers[header]} for header {header}")
+    # check before reading: request.headers[missing] raises -> 500
     if not header in request.headers:
+      logger.warning(f"Update request missing header {header}, rejecting")
       return return_specific_error("403 Forbidden", 403)
+    logger.debug(f"Got value {request.headers[header]} for header {header}")
   # get mac address
   mac = request.headers.get("x-ESP8266-STA-MAC").replace(":", "-")
   logger.info(f"Got all required headers, checking for updates for {mac}")
@@ -123,6 +125,10 @@ def update():
     if "code" in device:
       binfile = device["code"]
       logger.info(f"Checking {binfile} for device {mac}")
+      if not os.path.isfile(f"bin/{binfile}"):
+        # misconfigured code key: tell the device there's no update rather than 500
+        logger.error(f"Device {mac} is assigned {binfile} but bin/{binfile} does not exist")
+        return return_specific_error("304 Not Modified", 304)
       server_md5 = file_md5(f"bin/{binfile}")
       logger.info(f"{binfile} md5 = {server_md5}")
       client_md5 = request.headers.get("x-ESP8266-sketch-md5")
