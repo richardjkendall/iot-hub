@@ -10,3 +10,4 @@ packaging==24.0
 sqlitedict==2.1.0
 Werkzeug==3.0.2
 zipp==3.18.1
+paho-mqtt==1.6.1

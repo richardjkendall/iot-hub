@@ -10,10 +10,12 @@ import json
 import logging
 import os
 import re
+import secrets
 import time
+import paho.mqtt.client as mqtt
 from flask import Blueprint, render_template, request, redirect, url_for, abort
 from werkzeug.utils import secure_filename
-from store import db, seen
+from store import db, seen, record_seen
 from utils import normalise_mac, file_md5
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,8 @@ RESERVED_KEYS = ("mac", "configured")
 # Configs this size parse fine on an ESP-01 today (~2.3 KB); much bigger
 # ones risk running the device out of heap while it parses them
 SIZE_WARN_BYTES = 4096
+# How long the device page waits for a boot after sending a restart
+RESTART_WAIT_SECS = 120
 
 
 def config_text(config):
@@ -85,6 +89,84 @@ def utc(ts):
   return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(ts)) if ts else ""
 
 
+class RestartError(Exception):
+  pass
+
+
+def restart_target(config):
+  """
+  Where to send this device's restart: (broker, topic), or (None, reason).
+  Uses the broker from the device's own config, i.e. the one it is
+  connected to now.
+  """
+  prefix = config.get("topicprefix")
+  broker = config.get("broker")
+  if not prefix:
+    return None, "its config has no topicprefix"
+  if not isinstance(broker, dict) or not broker.get("host"):
+    return None, "its config has no broker.host"
+  return broker, f"{prefix}/reset"
+
+
+def send_restart(config):
+  """
+  Publish the firmware's restart convention: any message on <prefix>/reset.
+  Never retained (a retained reset would restart the device every time it
+  reconnects) and from a throwaway client ID (reusing a device's ID would
+  disconnect that device).
+  """
+  broker, topic = restart_target(config)
+  if broker is None:
+    raise RestartError(f"can't restart: {topic}")
+  try:
+    port = int(broker.get("port") or 1883)
+  except ValueError:
+    raise RestartError(f"broker.port {broker.get('port')!r} is not a number")
+  client = mqtt.Client(client_id=f"iothub-ui-{secrets.token_hex(4)}", clean_session=True)
+  if broker.get("username"):
+    client.username_pw_set(broker["username"], broker.get("password"))
+  try:
+    client.connect(broker["host"], port, keepalive=10)
+    client.loop_start()
+    info = client.publish(topic, "reset", qos=1, retain=False)
+    info.wait_for_publish(timeout=5)
+    if not info.is_published():
+      raise RestartError(f"broker {broker['host']}:{port} did not acknowledge the restart")
+  except RestartError:
+    raise
+  except Exception as e:
+    raise RestartError(f"couldn't reach broker {broker['host']}:{port}: {e}")
+  finally:
+    client.disconnect()
+    client.loop_stop()
+  logger.info(f"UI: sent restart to {topic} via {broker['host']}:{port}")
+  return topic
+
+
+def restart_and_note(mac, config):
+  """Send the restart and remember when, so the page can wait for the boot."""
+  topic = send_restart(config)
+  record_seen(mac, "restart", request.remote_addr)
+  return topic
+
+
+def restart_state(entry):
+  """What the device page says about the latest restart request, if anything."""
+  sent = entry.get("restart")
+  if not sent:
+    return None
+  boot = last_boot(entry)
+  now = time.time()
+  if boot and boot["at"] >= sent["at"]:
+    took = int(boot["at"] - sent["at"])
+    # only worth showing for a while after it happened
+    return {"state": "booted", "took": took} if now - boot["at"] < 600 else None
+  waited = int(now - sent["at"])
+  if waited < RESTART_WAIT_SECS:
+    return {"state": "waiting", "waited": waited}
+  return {"state": "late", "waited": waited} if waited < 3600 else None
+
+
 def last_boot(entry):
   """Devices only call the hub at boot: the latest of their two calls."""
   calls = [entry[k] for k in ("config", "update") if k in entry]
@@ -108,11 +190,14 @@ def devices():
 
 def render_device(mac, config, text=None, err=None, status=200):
   size = config_size(config)
+  target, why_not = restart_target(config)
   return render_template(
     "device.html", mac=mac, config=config, seen=seen.get(mac, {}),
     text=text if text is not None else config_text(config),
     orig=config_hash(config), size=size, size_warn=size > SIZE_WARN_BYTES,
     images=images(), image_ok=image_exists(config.get("code")), err=err,
+    restart_blocked=None if target else why_not,
+    restart=restart_state(seen.get(mac, {})), restart_wait=RESTART_WAIT_SECS,
   ), status
 
 
@@ -147,6 +232,13 @@ def save_device(mac):
   db[mac] = new
   db.commit()
   logger.info(f"UI: replaced config for {mac}")
+  if request.form.get("restart"):
+    # the device is still on its old config (broker, prefix) until it reboots
+    try:
+      restart_and_note(mac, current)
+    except RestartError as e:
+      return back("ui.device", mac=mac, err=f"Config saved, but the restart failed: {e}")
+    return back("ui.device", mac=mac, ok="Config saved and restart sent.")
   return back("ui.device", mac=mac, ok="Config saved. The device reads it at its next boot.")
 
 
@@ -161,7 +253,31 @@ def assign_image(mac):
   db[mac] = {**config, "code": image}
   db.commit()
   logger.info(f"UI: assigned {image} to {mac}")
+  if request.form.get("restart"):
+    try:
+      restart_and_note(mac, config)
+    except RestartError as e:
+      return back("ui.device", mac=mac, err=f"Assigned {image}, but the restart failed: {e}")
+    return back("ui.device", mac=mac, ok=f"Assigned {image} and sent a restart; it installs the image as it boots.")
   return back("ui.device", mac=mac, ok=f"Assigned {image}. The device installs it at its next boot.")
+
+
+@ui.route("/device/<string:mac>/restart", methods=["POST"])
+def restart_device(mac):
+  config = device_or_404(mac)
+  try:
+    topic = restart_and_note(mac, config)
+  except RestartError as e:
+    return back("ui.device", mac=mac, err=str(e))
+  return back("ui.device", mac=mac, ok=f"Restart sent on {topic}.")
+
+
+@ui.route("/device/<string:mac>/boot.json")
+def boot_status(mac):
+  """Polled by the device page while it waits for a restarted device."""
+  device_or_404(mac)
+  entry = seen.get(mac, {})
+  return {"restart": restart_state(entry), "wait": RESTART_WAIT_SECS}
 
 
 @ui.route("/device/<string:mac>/delete", methods=["POST"])

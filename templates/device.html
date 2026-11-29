@@ -15,6 +15,20 @@
   </dl>
 </div>
 
+<h2>Restart</h2>
+<div id="restart-status" class="msg {{ 'ok' if restart and restart.state == 'booted' else 'bad' if restart and restart.state == 'late' else '' }}"
+     {% if not restart %}hidden{% endif %} role="status">
+  {% if restart and restart.state == 'booted' %}Booted {{ restart.took }}s after the restart was sent.
+  {% elif restart and restart.state == 'late' %}No boot seen {{ restart.waited // 60 }} min after the restart was sent. Check it has power and WiFi.
+  {% elif restart %}Restart sent {{ restart.waited }}s ago; waiting for the device to boot…{% endif %}
+</div>
+<form class="inline" method="post" action="{{ url_for('ui.restart_device', mac=mac) }}"
+      onsubmit="return confirm('Restart {{ mac }}? It goes offline for a few seconds while it reboots.')">
+  <button type="submit" class="secondary" {{ 'disabled' if restart_blocked }}>Restart device</button>
+  <span class="muted">{% if restart_blocked %}Can't restart: {{ restart_blocked }}.{% else %}Sends a (non-retained) message to
+    <code>{{ config.topicprefix }}/reset</code> on {{ config.broker.host }}; the device then re-reads its config and checks for an update.{% endif %}</span>
+</form>
+
 <h2>Firmware image</h2>
 <form class="inline" method="post" action="{{ url_for('ui.assign_image', mac=mac) }}">
   <input type="hidden" name="orig" value="{{ orig }}">
@@ -23,7 +37,9 @@
     {% for i in images %}<option value="{{ i.name }}" {{ 'selected' if i.name == config.code }}>{{ i.name }}</option>{% endfor %}
   </select>
   <button type="submit">Assign</button>
-  <span class="muted">Takes effect at the device's next boot. For a watched rollout with rollback, use the app's deploy tooling.</span>
+  <button type="submit" name="restart" value="1" class="secondary" {{ 'disabled' if restart_blocked }}
+          onclick="return confirm('Assign this image and restart {{ mac }} so it installs it now?')">Assign and restart</button>
+  <span class="muted">Without a restart it takes effect at the next boot. For a watched rollout with automatic rollback, use the app's deploy tooling.</span>
 </form>
 
 <h2>Config</h2>
@@ -32,7 +48,11 @@
   <textarea name="config" spellcheck="false" aria-label="Config JSON">{{ text }}</textarea>
   <p class="row">
     <span class="muted">Saving replaces the whole config. The device reads it at its next boot.</span>
-    <button type="submit">Save config</button>
+    <span class="inline-buttons">
+      <button type="submit" name="restart" value="1" class="secondary" {{ 'disabled' if restart_blocked }}
+              onclick="return confirm('Save and restart {{ mac }} so it loads this config now?')">Save and restart</button>
+      <button type="submit">Save config</button>
+    </span>
   </p>
 </form>
 {% if err %}
@@ -45,4 +65,31 @@
   <button type="submit" class="danger">Delete device config</button>
   <span class="muted">The device then gets “configured: no” and no updates.</span>
 </form>
+{% if restart and restart.state == 'waiting' %}
+<script>
+// Waiting for a restarted device: poll until it boots (or we give up), updating
+// only the status line so nothing typed into the forms is lost.
+(function () {
+  const box = document.getElementById('restart-status');
+  const timer = setInterval(async () => {
+    try {
+      const r = await fetch('{{ url_for('ui.boot_status', mac=mac) }}', {cache: 'no-store'});
+      const s = (await r.json()).restart;
+      if (!s) { clearInterval(timer); return; }
+      if (s.state === 'booted') {
+        clearInterval(timer);
+        box.className = 'msg ok';
+        box.innerHTML = 'Booted ' + s.took + 's after the restart was sent. <a href="">Reload</a> to see when it fetched its config.';
+      } else if (s.state === 'late') {
+        clearInterval(timer);
+        box.className = 'msg bad';
+        box.textContent = 'No boot seen ' + Math.floor(s.waited / 60) + ' min after the restart was sent. Check it has power and WiFi.';
+      } else {
+        box.textContent = 'Restart sent ' + s.waited + 's ago; waiting for the device to boot…';
+      }
+    } catch (e) { /* keep polling */ }
+  }, 3000);
+})();
+</script>
+{% endif %}
 {% endblock %}

@@ -118,14 +118,20 @@ Browse to `/ui/` for:
   the file isn't uploaded) and when the device last booted (devices only call
   the hub at boot; the device page shows the config fetch and update check
   separately).
-- **A device** – assign an image, edit the config as JSON (saving replaces the
+- **A device** – restart it, assign an image, edit the config as JSON (saving replaces the
   whole config; invalid JSON, `mac`/`configured` keys and unknown images are
   refused, and so is saving over a config that changed since the page was
   opened), or delete it.
 - **Firmware** – upload (never overwrites), see which devices use each image,
   delete images no device uses.
 
-Changes take effect when a device next boots. “Last fetched” times are only
+Changes take effect when a device next boots. **Restart** (alone, or as
+“Save and restart” / “Assign and restart”) publishes the firmware's reset
+convention – a non-retained message on `<topicprefix>/reset` – to the broker
+in the device's own config (`broker.host`/`port`/`username`/`password`; for a
+save, the config from *before* the save, since that is what the device is
+running), from a throwaway client ID so no device is disconnected. The page
+then waits up to two minutes for the device to boot, i.e. to call the hub. “Last fetched” times are only
 recorded from devices (ESP8266 user agents and `/update`), in a separate
 `seen` table in `data/kv.db`, so configs and `/all` are unchanged by it. The UI
 has no authentication – see Security.
