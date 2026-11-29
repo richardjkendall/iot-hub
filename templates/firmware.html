@@ -8,17 +8,17 @@
   <button type="submit">Upload</button>
   <span class="muted">Existing names are never overwritten.</span>
 </form>
-<table style="margin-top:1rem">
+<table class="cards" style="margin-top:1rem">
   <thead><tr><th>Image</th><th>Size</th><th>Uploaded</th><th>MD5</th><th>Assigned to</th><th></th></tr></thead>
   <tbody>
   {% for r in rows %}
     <tr>
-      <td class="mono">{{ r.name }}</td>
-      <td>{{ '{:,}'.format(r.size) }}</td>
-      <td title="{{ r.modtime | utc }}">{{ r.modtime | ago }}</td>
-      <td class="mono muted">{{ r.md5 }}</td>
-      <td class="mono">{% for m in r.users %}<a href="{{ url_for('ui.device', mac=m) }}">{{ m }}</a><br>{% else %}<span class="muted">—</span>{% endfor %}</td>
-      <td>{% if not r.users %}
+      <td class="mono primary">{{ r.name }}</td>
+      <td data-label="Size">{{ '{:,}'.format(r.size) }}</td>
+      <td data-label="Uploaded" title="{{ r.modtime | utc }}">{{ r.modtime | ago }}</td>
+      <td class="mono muted break" data-label="MD5">{{ r.md5 }}</td>
+      <td class="mono nowrap" data-label="Assigned to"><span>{% for m in r.users %}<a href="{{ url_for('ui.device', mac=m) }}">{{ m }}</a><br>{% else %}<span class="muted">—</span>{% endfor %}</span></td>
+      <td class="actions">{% if not r.users %}
         <form method="post" action="{{ url_for('ui.delete_image', name=r.name) }}" onsubmit="return confirm('Delete {{ r.name }}?')">
           <button type="submit" class="danger">Delete</button></form>{% endif %}</td>
     </tr>

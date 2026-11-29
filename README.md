@@ -115,8 +115,9 @@ sends: `x-ESP8266-STA-MAC`, `x-ESP8266-AP-MAC`, `x-ESP8266-free-space`,
 Browse to `/ui/` for:
 
 - **Devices** – every config with its topic prefix, assigned image (flagged if
-  the file isn't uploaded) and when the device last fetched its config / checked
-  for an update.
+  the file isn't uploaded) and when the device last booted (devices only call
+  the hub at boot; the device page shows the config fetch and update check
+  separately).
 - **A device** – assign an image, edit the config as JSON (saving replaces the
   whole config; invalid JSON, `mac`/`configured` keys and unknown images are
   refused, and so is saving over a config that changed since the page was

@@ -45,6 +45,25 @@
   .row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
   details summary { cursor: pointer; color: var(--muted); }
   pre { overflow: auto; }
+  .nowrap { white-space: nowrap; }
+  /* Phones: tables become one card per row, labelled from data-label */
+  @media (max-width: 700px) {
+    header { padding: .7rem 1rem; gap: 1.1rem; }
+    main { padding: 1rem 1rem 3rem; }
+    table.cards thead { display: none; }
+    table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: 100%; }
+    table.cards tr { border: 1px solid var(--line); border-radius: 8px; padding: .55rem .8rem; margin-bottom: .7rem; }
+    table.cards td { border: 0; padding: .15rem 0; display: flex; justify-content: space-between; gap: 1rem; text-align: right; }
+    table.cards td::before { content: attr(data-label); color: var(--muted); font: .85rem/1.6 system-ui, -apple-system, sans-serif; text-align: left; }
+    table.cards td.primary { font-size: 1.05rem; font-weight: 600; text-align: left; }
+    table.cards td.primary::before, table.cards td.actions::before { content: none; }
+    table.cards td.break { word-break: break-all; }
+    table.cards td:empty { display: none; }
+    dl { grid-template-columns: 1fr; gap: 0; }
+    dd { margin-bottom: .5rem; }
+    /* 16px stops iOS zooming into fields on focus */
+    input[type=text], select, textarea { font-size: 16px; }
+  }
 </style>
 </head>
 <body>

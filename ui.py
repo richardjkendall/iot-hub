@@ -85,6 +85,12 @@ def utc(ts):
   return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(ts)) if ts else ""
 
 
+def last_boot(entry):
+  """Devices only call the hub at boot: the latest of their two calls."""
+  calls = [entry[k] for k in ("config", "update") if k in entry]
+  return max(calls, key=lambda c: c["at"]) if calls else None
+
+
 @ui.route("/")
 def devices():
   rows = []
@@ -95,7 +101,7 @@ def devices():
       "topicprefix": config.get("topicprefix"),
       "code": code,
       "image_ok": image_exists(code) if code else None,
-      "seen": seen.get(mac, {}),
+      "last_boot": last_boot(seen.get(mac, {})),
     })
   return render_template("devices.html", rows=rows)
 

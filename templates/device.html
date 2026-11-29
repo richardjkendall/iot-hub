@@ -2,14 +2,14 @@
 {% block title %}{{ mac }}{% endblock %}
 {% block content %}
 <p><a href="{{ url_for('ui.devices') }}">← Devices</a></p>
-<h1 class="mono">{{ mac }}</h1>
+<h1 class="mono nowrap">{{ mac }}</h1>
 
 <div class="panel">
   <dl>
     <dt>Topic prefix</dt><dd class="mono">{{ config.topicprefix or '—' }}</dd>
     <dt>Image</dt><dd class="mono">{{ config.code or '—' }}{% if config.code and not image_ok %} <span class="bad">(not uploaded: the device keeps its current firmware)</span>{% endif %}</dd>
     {% for kind, label in (('config', 'Config fetched'), ('update', 'Update check')) %}
-    <dt>{{ label }}</dt><dd>{% if seen[kind] %}{{ seen[kind].at | ago }} <span class="muted">({{ seen[kind].at | utc }}, from {{ seen[kind].ip }})</span>{% else %}<span class="muted">never (since the hub started recording)</span>{% endif %}</dd>
+    <dt>{{ label }}</dt>{% set s = seen.get(kind) %}<dd>{% if s %}{{ s.at | ago }} <span class="muted">({{ s.at | utc }}, from {{ s.ip }})</span>{% else %}<span class="muted">not since recording started (devices only call the hub at boot)</span>{% endif %}</dd>
     {% endfor %}
     <dt>Config size</dt><dd>{{ size }} bytes{% if size_warn %} <span class="warn">— larger than configs known to work on an ESP-01 (about 2.3 KB); the device may run out of memory parsing it</span>{% endif %}</dd>
   </dl>

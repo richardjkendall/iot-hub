@@ -5,28 +5,26 @@
   <h1>Devices</h1>
   <a href="{{ url_for('ui.new_device') }}">+ Add device</a>
 </div>
-<table>
-  <thead><tr><th>MAC</th><th>Topic prefix</th><th>Image</th><th>Config fetched</th><th>Update check</th></tr></thead>
+<table class="cards">
+  <thead><tr><th>MAC</th><th>Topic prefix</th><th>Image</th><th>Last boot</th></tr></thead>
   <tbody>
   {% for r in rows %}
     <tr>
-      <td class="mono"><a href="{{ url_for('ui.device', mac=r.mac) }}">{{ r.mac }}</a></td>
-      <td class="mono">{{ r.topicprefix or '' }}</td>
-      <td class="mono">
+      <td class="mono nowrap primary"><a href="{{ url_for('ui.device', mac=r.mac) }}">{{ r.mac }}</a></td>
+      <td class="mono" data-label="Topic prefix">{{ r.topicprefix or '' }}</td>
+      <td class="mono" data-label="Image">
         {% if r.code %}{{ r.code }}{% if not r.image_ok %} <span class="bad" title="Not in bin/: the device gets 304 and keeps its current firmware">(missing)</span>{% endif %}
         {% else %}<span class="muted">none</span>{% endif %}
       </td>
-      {% for kind in ('config', 'update') %}
-      <td title="{{ r.seen[kind].at | utc if r.seen[kind] }}{{ ' from ' ~ r.seen[kind].ip if r.seen[kind] }}">
-        <span class="{{ 'muted' if not r.seen[kind] }}">{{ (r.seen[kind].at if r.seen[kind]) | ago }}</span>
+      <td data-label="Last boot" title="{{ r.last_boot.at | utc if r.last_boot }}{{ ' from ' ~ r.last_boot.ip if r.last_boot }}">
+        <span class="{{ 'muted' if not r.last_boot }}">{{ (r.last_boot.at if r.last_boot) | ago }}</span>
       </td>
-      {% endfor %}
     </tr>
   {% else %}
-    <tr><td colspan="5" class="muted">No devices yet.</td></tr>
+    <tr><td colspan="4" class="muted">No devices yet.</td></tr>
   {% endfor %}
   </tbody>
 </table>
-<p class="muted">Devices fetch their config and check for updates when they boot. Times are recorded from when this
-  version of the hub started, so a device that hasn't rebooted since shows “never”.</p>
+<p class="muted">Devices only contact the hub when they boot (to check for an update and fetch their config), so this
+  is when each one last booted. Recording started on 2026-11-29; a device that hasn't rebooted since shows “never”.</p>
 {% endblock %}
