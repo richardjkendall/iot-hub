@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Devices{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>Devices</h1>
+  <a href="{{ url_for('ui.new_device') }}">+ Add device</a>
+</div>
+<table>
+  <thead><tr><th>MAC</th><th>Topic prefix</th><th>Image</th><th>Config fetched</th><th>Update check</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="mono"><a href="{{ url_for('ui.device', mac=r.mac) }}">{{ r.mac }}</a></td>
+      <td class="mono">{{ r.topicprefix or '' }}</td>
+      <td class="mono">
+        {% if r.code %}{{ r.code }}{% if not r.image_ok %} <span class="bad" title="Not in bin/: the device gets 304 and keeps its current firmware">(missing)</span>{% endif %}
+        {% else %}<span class="muted">none</span>{% endif %}
+      </td>
+      {% for kind in ('config', 'update') %}
+      <td title="{{ r.seen[kind].at | utc if r.seen[kind] }}{{ ' from ' ~ r.seen[kind].ip if r.seen[kind] }}">
+        <span class="{{ 'muted' if not r.seen[kind] }}">{{ (r.seen[kind].at if r.seen[kind]) | ago }}</span>
+      </td>
+      {% endfor %}
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">No devices yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted">Devices fetch their config and check for updates when they boot. Times are recorded from when this
+  version of the hub started, so a device that hasn't rebooted since shows “never”.</p>
+{% endblock %}

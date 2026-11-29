@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ mac }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('ui.devices') }}">← Devices</a></p>
+<h1 class="mono">{{ mac }}</h1>
+
+<div class="panel">
+  <dl>
+    <dt>Topic prefix</dt><dd class="mono">{{ config.topicprefix or '—' }}</dd>
+    <dt>Image</dt><dd class="mono">{{ config.code or '—' }}{% if config.code and not image_ok %} <span class="bad">(not uploaded: the device keeps its current firmware)</span>{% endif %}</dd>
+    {% for kind, label in (('config', 'Config fetched'), ('update', 'Update check')) %}
+    <dt>{{ label }}</dt><dd>{% if seen[kind] %}{{ seen[kind].at | ago }} <span class="muted">({{ seen[kind].at | utc }}, from {{ seen[kind].ip }})</span>{% else %}<span class="muted">never (since the hub started recording)</span>{% endif %}</dd>
+    {% endfor %}
+    <dt>Config size</dt><dd>{{ size }} bytes{% if size_warn %} <span class="warn">— larger than configs known to work on an ESP-01 (about 2.3 KB); the device may run out of memory parsing it</span>{% endif %}</dd>
+  </dl>
+</div>
+
+<h2>Firmware image</h2>
+<form class="inline" method="post" action="{{ url_for('ui.assign_image', mac=mac) }}">
+  <input type="hidden" name="orig" value="{{ orig }}">
+  <select name="code" aria-label="Image">
+    {% if not image_ok %}<option value="" disabled selected>{{ 'choose an image' if not config.code else config.code ~ ' (missing)' }}</option>{% endif %}
+    {% for i in images %}<option value="{{ i.name }}" {{ 'selected' if i.name == config.code }}>{{ i.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">Assign</button>
+  <span class="muted">Takes effect at the device's next boot. For a watched rollout with rollback, use the app's deploy tooling.</span>
+</form>
+
+<h2>Config</h2>
+<form method="post" action="{{ url_for('ui.save_device', mac=mac) }}">
+  <input type="hidden" name="orig" value="{{ orig }}">
+  <textarea name="config" spellcheck="false" aria-label="Config JSON">{{ text }}</textarea>
+  <p class="row">
+    <span class="muted">Saving replaces the whole config. The device reads it at its next boot.</span>
+    <button type="submit">Save config</button>
+  </p>
+</form>
+{% if err %}
+<details><summary>Current config</summary><pre class="mono panel">{{ config | tojson(indent=2) }}</pre></details>
+{% endif %}
+
+<h2>Delete</h2>
+<form class="inline" method="post" action="{{ url_for('ui.delete_device', mac=mac) }}">
+  <input type="text" name="confirm" placeholder="Type the MAC to confirm" size="24" aria-label="Confirm MAC" autocomplete="off">
+  <button type="submit" class="danger">Delete device config</button>
+  <span class="muted">The device then gets “configured: no” and no updates.</span>
+</form>
+{% endblock %}

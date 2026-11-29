@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · IoT hub</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1c1e21; --muted: #65676b; --bg: #fff; --panel: #f5f6f7;
+          --line: #dadde1; --accent: #1a73e8; --ok: #1e7e34; --bad: #c62828; --warn: #a15c00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e4e6eb; --muted: #a8abaf; --bg: #18191a; --panel: #242526; --line: #3a3b3c;
+            --accent: #8ab4f8; --ok: #81c995; --bad: #f28b82; --warn: #fdd663; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; color: var(--fg); background: var(--bg); }
+  header { display: flex; gap: 1.5rem; align-items: baseline; padding: .8rem 1.5rem; border-bottom: 1px solid var(--line); }
+  header strong { font-size: 1.05rem; }
+  header a { color: var(--muted); text-decoration: none; }
+  header a.active, header a:hover { color: var(--fg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.2rem 1.5rem 3rem; }
+  h1 { font-size: 1.35rem; margin: .3rem 0 1rem; }
+  h1.mono { font-size: 1.3rem; }
+  h2 { font-size: 1.05rem; margin: 1.8rem 0 .6rem; }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: .85rem; }
+  .mono, code, textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; }
+  .muted { color: var(--muted); }
+  .bad { color: var(--bad); } .ok { color: var(--ok); } .warn { color: var(--warn); }
+  .msg { padding: .6rem .9rem; border-radius: 6px; margin-bottom: 1rem; border: 1px solid; }
+  .msg.ok { border-color: var(--ok); } .msg.bad { border-color: var(--bad); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  textarea { width: 100%; min-height: 24rem; padding: .6rem; border: 1px solid var(--line); border-radius: 6px;
+             background: var(--bg); color: var(--fg); tab-size: 2; }
+  input[type=text], select { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px;
+                             background: var(--bg); color: var(--fg); font: inherit; }
+  button { font: inherit; padding: .35rem .9rem; border-radius: 6px; border: 1px solid var(--accent);
+           background: var(--accent); color: var(--bg); cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+  form.inline { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  details summary { cursor: pointer; color: var(--muted); }
+  pre { overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <strong>IoT hub</strong>
+  <a href="{{ url_for('ui.devices') }}" class="{{ 'active' if request.endpoint in ('ui.devices', 'ui.device', 'ui.new_device') }}">Devices</a>
+  <a href="{{ url_for('ui.firmware') }}" class="{{ 'active' if request.endpoint == 'ui.firmware' }}">Firmware</a>
+</header>
+<main>
+  {% if request.args.ok %}<div class="msg ok" role="status">{{ request.args.ok }}</div>{% endif %}
+  {% if request.args.err %}<div class="msg bad" role="alert">{{ request.args.err }}</div>{% endif %}
+  {% if err %}<div class="msg bad" role="alert">{{ err }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

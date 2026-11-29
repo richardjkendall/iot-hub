@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Firmware{% endblock %}
+{% block content %}
+<h1>Firmware</h1>
+<form class="inline panel" method="post" action="{{ url_for('ui.upload_image') }}" enctype="multipart/form-data">
+  <input type="file" name="file" accept=".bin" required aria-label="Image file">
+  <input type="text" name="name" placeholder="Save as (optional), e.g. my-app-1.2.3.bin" size="36" aria-label="Save as">
+  <button type="submit">Upload</button>
+  <span class="muted">Existing names are never overwritten.</span>
+</form>
+<table style="margin-top:1rem">
+  <thead><tr><th>Image</th><th>Size</th><th>Uploaded</th><th>MD5</th><th>Assigned to</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="mono">{{ r.name }}</td>
+      <td>{{ '{:,}'.format(r.size) }}</td>
+      <td title="{{ r.modtime | utc }}">{{ r.modtime | ago }}</td>
+      <td class="mono muted">{{ r.md5 }}</td>
+      <td class="mono">{% for m in r.users %}<a href="{{ url_for('ui.device', mac=m) }}">{{ m }}</a><br>{% else %}<span class="muted">—</span>{% endfor %}</td>
+      <td>{% if not r.users %}
+        <form method="post" action="{{ url_for('ui.delete_image', name=r.name) }}" onsubmit="return confirm('Delete {{ r.name }}?')">
+          <button type="submit" class="danger">Delete</button></form>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">No images uploaded.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

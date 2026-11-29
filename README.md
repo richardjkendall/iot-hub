@@ -71,6 +71,12 @@ curl -X POST -H 'Content-Type: application/json' \
   -d '{"code": "my-app-1.2.3.bin"}' http://<hub>/dev/EC-FA-BC-12-34-56
 ```
 
+### `PUT /dev/<MAC>`  – replace a device's config
+
+JSON object body; it becomes the whole config (unlike `POST`, keys you leave
+out are removed). Anything other than a JSON object → `400`. Returns the
+resulting config.
+
 ### `GET /all`  – every device's config
 
 `{"<MAC>": {config}, ...}`. Note this includes any MQTT credentials stored in
@@ -103,6 +109,25 @@ sends: `x-ESP8266-STA-MAC`, `x-ESP8266-AP-MAC`, `x-ESP8266-free-space`,
 | `code` names an image that isn't uploaded | `304` (error logged) |
 | Image MD5 == `x-ESP8266-sketch-md5` | `304` |
 | Otherwise | `200`, the image, header `x-MD5` |
+
+## Web UI
+
+Browse to `/ui/` for:
+
+- **Devices** – every config with its topic prefix, assigned image (flagged if
+  the file isn't uploaded) and when the device last fetched its config / checked
+  for an update.
+- **A device** – assign an image, edit the config as JSON (saving replaces the
+  whole config; invalid JSON, `mac`/`configured` keys and unknown images are
+  refused, and so is saving over a config that changed since the page was
+  opened), or delete it.
+- **Firmware** – upload (never overwrites), see which devices use each image,
+  delete images no device uses.
+
+Changes take effect when a device next boots. “Last fetched” times are only
+recorded from devices (ESP8266 user agents and `/update`), in a separate
+`seen` table in `data/kv.db`, so configs and `/all` are unchanged by it. The UI
+has no authentication – see Security.
 
 ## Device config conventions
 
@@ -166,6 +191,11 @@ There is no authentication: anyone who can reach the hub can read every
 device's config (including MQTT credentials), change configs and upload
 firmware that devices will install. Run it only on a trusted network, and
 don't expose it to the internet.
+
+The web UI makes the same changes point-and-click, and has no CSRF
+protection: a malicious web page opened in a browser that can reach the hub
+could submit its forms. Put it behind an authenticating proxy before giving it
+a hostname or ingress.
 
 ## License
 
