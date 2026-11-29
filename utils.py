@@ -30,3 +30,11 @@ def file_md5(file):
     while chunk := f.read(8192):
       file_hash.update(chunk)
   return file_hash.hexdigest()
+
+def normalise_mac(mac):
+  """
+  Canonical key form for device configs: upper case with dashes,
+  e.g. "ec:fa:bc:12:34:56" -> "EC-FA-BC-12-34-56". Every endpoint uses this,
+  so a MAC typed in another case or with colons finds the same config.
+  """
+  return mac.strip().upper().replace(":", "-")

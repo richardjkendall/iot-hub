@@ -3,7 +3,7 @@ import os
 from sqlitedict import SqliteDict
 from flask import Flask, request, send_file
 from werkzeug.utils import secure_filename
-from utils import success_json_response, return_error, return_specific_error, file_md5
+from utils import success_json_response, return_error, return_specific_error, file_md5, normalise_mac
 from lov import esp_headers
 
 ALLOWED_EXT = [ "bin" ]
@@ -36,8 +36,9 @@ def get_all_bin():
 @app.route("/", methods=["GET"])
 def root():
   mac = request.headers.get("x-client-mac")
-  if not mac:
+  if not mac or not mac.strip():
     return return_error("no mac address in header")
+  mac = normalise_mac(mac)
   logger.info(f"Got request for MAC {mac}")
   device = db.get(mac)
   response = {
@@ -52,6 +53,7 @@ def root():
 
 @app.route("/dev/<string:mac>", methods=["POST"])
 def update_device(mac):
+  mac = normalise_mac(mac)
   logger.info(f"Update of config for device with MAC={mac}")
   if not request.json:
     return return_error("Request should be JSON")
@@ -117,7 +119,7 @@ def update():
       return return_specific_error("403 Forbidden", 403)
     logger.debug(f"Got value {request.headers[header]} for header {header}")
   # get mac address
-  mac = request.headers.get("x-ESP8266-STA-MAC").replace(":", "-")
+  mac = normalise_mac(request.headers.get("x-ESP8266-STA-MAC"))
   logger.info(f"Got all required headers, checking for updates for {mac}")
   # lookup mac address
   device = db.get(mac, default = {})

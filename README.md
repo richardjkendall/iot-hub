@@ -47,9 +47,10 @@ power-cycle it).
 
 ## API
 
-MAC addresses are upper case with dashes, e.g. `EC-FA-BC-12-34-56`. `/update`
-converts the colon form the ESP sends; the other endpoints use the key exactly
-as given, so always use the dash form.
+MAC addresses are stored upper case with dashes, e.g. `EC-FA-BC-12-34-56`.
+Every endpoint normalises the MAC it is given (case, `:` → `-`, surrounding
+whitespace) to that form, so `ec:fa:bc:12:34:56` finds the same config.
+`GET /` echoes the normalised form in `mac`.
 
 ### `GET /`  – a device's config
 
